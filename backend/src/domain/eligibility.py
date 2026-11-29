@@ -1,6 +1,7 @@
 from collections import Counter
 
-from .inputs import Pickup, Vessel
+from .closures import passage_blocked
+from .inputs import Closure, Pickup, Vessel
 
 
 def rejection_counts(
@@ -8,6 +9,7 @@ def rejection_counts(
     vessels: list[Vessel],
     clearance_cm: int,
     reserved: set[str],
+    closed: list[Closure],
 ) -> dict[str, int]:
     counts = Counter()
     for vessel in vessels:
@@ -25,4 +27,6 @@ def rejection_counts(
             counts["insufficient_depth"] += 1
         elif 4 * (dx * dx + dy * dy) > vessel.travel_budget_m ** 2:
             counts["insufficient_range"] += 1
+        elif passage_blocked(vessel, pickup, closed):
+            counts["closed_water"] += 1
     return dict(sorted(counts.items()))

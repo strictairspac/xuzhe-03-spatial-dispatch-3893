@@ -16,6 +16,7 @@ _ELIGIBLE = """
     WHERE zone = :zone AND status = 'available'
       AND capacity_kg >= :load AND draft_cm + :clearance <= :depth
       AND vessel_id <> ALL(CAST(:reserved AS text[]))
+      AND vessel_id <> ALL(CAST(:blocked AS text[]))
       AND 4 * (""" + _DISTANCE_SQUARED + """) <= travel_budget_m::bigint * travel_budget_m
 """
 _NEAREST = _ELIGIBLE + """
@@ -57,11 +58,13 @@ def nearest_candidates(
     clearance_cm: int,
     nearest_count: int,
     reserved: set[str],
+    blocked: set[str],
 ) -> tuple[list[dict], list[str]]:
     parameters = {
         "x": pickup.x_m, "y": pickup.y_m, "zone": pickup.zone,
         "load": pickup.load_kg, "depth": pickup.depth_cm, "clearance": clearance_cm,
-        "reserved": sorted(reserved), "nearest_count": nearest_count,
+        "reserved": sorted(reserved), "blocked": sorted(blocked),
+        "nearest_count": nearest_count,
     }
     explain = connection.execute(text("EXPLAIN (COSTS OFF) " + _NEAREST), parameters)
     plan = [row[0].strip() for row in explain]

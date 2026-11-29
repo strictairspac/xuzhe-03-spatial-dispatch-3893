@@ -16,6 +16,7 @@ class Status(StrEnum):
 
 class Action(StrEnum):
     NEW_INPUT = "input.created"
+    CLOSURE = "closure.updated"
     QUEUE = "run.queued"
     COMPLETE = "run.finished"
 

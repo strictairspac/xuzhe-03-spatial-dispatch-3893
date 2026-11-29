@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Code = Annotated[str, Field(min_length=1, max_length=40, pattern=r"^[A-Z0-9][A-Z0-9_-]*$")]
 Meter = Annotated[int, Field(ge=-50_000, le=50_000)]
+Minute = Annotated[int, Field(ge=0, le=1440)]
 
 
 class Located(BaseModel):
@@ -29,6 +30,37 @@ class Pickup(Located):
     reported_minute: int = Field(ge=0, le=1439)
     load_kg: int = Field(ge=1, le=5000)
     depth_cm: int = Field(ge=1, le=2000)
+
+
+class Closure(BaseModel):
+    """Patrol-reported closed-water rectangle with a half-open time window.
+
+    A closure belongs to one navigation zone, matching the zone filter used by
+    dispatch, and its rectangle is in the same metre-plane as vessel and pickup
+    positions in that zone.  `closed_from_minute` is inclusive and
+    `reopened_at_minute` exclusive.
+    """
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    closure_id: Code
+    zone: Code
+    x_min_m: Meter
+    y_min_m: Meter
+    x_max_m: Meter
+    y_max_m: Meter
+    closed_from_minute: Minute
+    reopened_at_minute: Minute
+
+    @model_validator(mode="after")
+    def ordered(self) -> "Closure":
+        if self.x_min_m > self.x_max_m:
+            raise ValueError("封航水域的 x_min_m 不能大于 x_max_m")
+        if self.y_min_m > self.y_max_m:
+            raise ValueError("封航水域的 y_min_m 不能大于 y_max_m")
+        if self.closed_from_minute >= self.reopened_at_minute:
+            raise ValueError("封航开始时刻必须早于恢复航行时刻")
+        return self
 
 
 class Payload(BaseModel):
